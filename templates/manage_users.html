@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户管理</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f4;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        table, th, td {
+            border: 1px solid black;
+        }
+        th, td {
+            padding: 8px;
+            text-align: center;
+        }
+        th {
+            background-color: #f2f2f2;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+
+<h2>用户管理</h2>
+
+<!-- 新增用户表单 -->
+<div class="form-group">
+    <h3>新增用户</h3>
+    <label for="student_id">学号</label>
+    <input type="text" id="student_id" placeholder="学号">
+
+    <label for="username">姓名</label>
+    <input type="text" id="username" placeholder="姓名">
+
+    <label for="password">密码</label>
+    <input type="password" id="password" placeholder="密码">
+
+    <label for="role">角色</label>
+    <select id="role">
+        <option value="assistant">助理用户</option>
+        <option value="hr_manager">人事管理员</option>
+        <option value="admin">系统管理员</option>
+    </select>
+
+    <button id="addUserBtn">添加用户</button>
+</div>
+
+<!-- 显示所有用户 -->
+<table>
+    <thead>
+        <tr>
+            <th>用户ID</th>
+            <th>学号</th>
+            <th>姓名</th>
+            <th>角色</th>
+            <th>操作</th>
+        </tr>
+    </thead>
+    <tbody id="userTableBody">
+        {% for user in users %}
+        <tr data-user-id="{{ user.user_id }}">
+            <td>{{ user.user_id }}</td>
+            <td>{{ user.student_id }}</td>
+            <td>{{ user.username }}</td>
+            <td>
+                <select class="role-select">
+                    <option value="assistant" {% if user.role == 'assistant' %} selected {% endif %}>助理用户</option>
+                    <option value="hr_manager" {% if user.role == 'hr_manager' %} selected {% endif %}>人事管理员</option>
+                    <option value="admin" {% if user.role == 'admin' %} selected {% endif %}>系统管理员</option>
+                </select>
+            </td>
+            <td>
+                <button class="updateUserBtn">更新</button>
+                <button class="deleteUserBtn">删除</button>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<a href="{{ url_for('auth.logout') }}">登出</a>
+
+<script>
+// 添加用户
+document.getElementById('addUserBtn').addEventListener('click', function() {
+    const studentId = document.getElementById('student_id').value;
+    const username = document.getElementById('username').value;
+    const password = document.getElementById('password').value;
+    const role = document.getElementById('role').value;
+
+    fetch('/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ student_id: studentId, username: username, password: password, role: role })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('用户添加成功');
+            location.reload();  // 刷新页面以更新用户列表
+        } else {
+            alert('添加失败: ' + data.message);
+        }
+    });
+});
+
+// 更新用户
+document.querySelectorAll('.updateUserBtn').forEach(button => {
+    button.addEventListener('click', function() {
+        const row = this.closest('tr');
+        const userId = row.dataset.userId;
+        const newRole = row.querySelector('.role-select').value;
+
+        fetch(`/admin/users/${userId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ role: newRole })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('用户信息更新成功');
+            } else {
+                alert('更新失败: ' + data.message);
+            }
+        });
+    });
+});
+
+// 删除用户
+document.querySelectorAll('.deleteUserBtn').forEach(button => {
+    button.addEventListener('click', function() {
+        const userId = this.closest('tr').dataset.userId;
+
+        fetch(`/admin/users/${userId}`, {
+            method: 'DELETE'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('用户删除成功');
+                location.reload();  // 刷新页面以更新用户列表
+            } else {
+                alert('删除失败: ' + data.message);
+            }
+        });
+    });
+});
+</script>
+
+</body>
+</html>

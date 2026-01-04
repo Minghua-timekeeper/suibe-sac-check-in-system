@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>值班记录表</title>
+    <!-- 引入 Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- 引入 Bootstrap 图标 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.3/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        /* 自定义样式 */
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: #f8f9fa;
+            padding: 20px;
+        }
+        h2 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+        .table {
+            margin-top: 20px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+        .table th, .table td {
+            vertical-align: middle;
+        }
+        .table thead th {
+            background-color: #007bff;
+            color: white;
+        }
+        .table-striped tbody tr:nth-of-type(odd) {
+            background-color: rgba(0, 123, 255, 0.05);
+        }
+        .table-hover tbody tr:hover {
+            background-color: rgba(0, 123, 255, 0.1);
+        }
+        .btn-custom {
+            margin: 5px;
+        }
+        .search-box {
+            margin-bottom: 20px;
+            max-width: 300px;
+        }
+        .pagination {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>值班记录表</h2>
+        <!-- 搜索框 -->
+        <div class="input-group search-box">
+            <input type="text" id="searchInput" class="form-control" placeholder="搜索值班人员、班次时间..." onkeyup="filterRecords()">
+            <span class="input-group-text">
+                <i class="bi bi-search"></i>
+            </span>
+        </div>
+        <!-- 值班记录表 -->
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead>
+                    <tr>
+                        <th>班次时间</th>
+                        <th>班次节数</th>
+                        <th>班次窗口</th>
+                        <th>签到时间</th>
+                        <th>签退时间</th>
+                        <th>值班人员</th>
+                        <th>备注</th>
+                        <th>状态</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="dutyRecordTableBody">
+                    <!-- 动态填充值班记录表 -->
+                </tbody>
+            </table>
+        </div>
+        <!-- 分页 -->
+        <nav aria-label="Page navigation">
+            <ul class="pagination justify-content-center" id="pagination">
+                <!-- 分页按钮动态生成 -->
+            </ul>
+        </nav>
+        <!-- 操作按钮 -->
+        <div class="mt-3">
+            <button class="btn btn-primary btn-custom" onclick="exportDutyRecords()">
+                <i class="bi bi-file-earmark-excel"></i> 导出为 Excel
+            </button>
+            <button class="btn btn-success btn-custom" onclick="updateDutyRecords()">
+                <i class="bi bi-arrow-repeat"></i> 更新值班记录表一周
+            </button>
+        </div>
+        <!-- 更新一天的表单 -->
+        <form id="Update_oneday" class="mt-3">
+            <div class="input-group">
+                <label class="input-group-text" for="up_day">更新值班记录表一天：</label>
+                <select id="up_day" name="up_day" class="form-select">
+                    <option value="" disabled selected>请选择更新的日期</option>
+                </select>
+                <button type="button" class="btn btn-warning" onclick="submitForm()">
+                    <i class="bi bi-check-circle"></i> 提交
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- 引入 Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 分页相关变量
+        let currentPage = 1;
+        const recordsPerPage = 10; // 每页显示的记录数
+
+        // 动态加载值班记录表
+        function loadDutyRecords(page = 1) {
+            fetch(`/hr/get_duty_records?page=${page}&per_page=${recordsPerPage}`)
+                .then(response => response.json())
+                .then(data => {
+                    let tableBody = document.getElementById('dutyRecordTableBody');
+                    tableBody.innerHTML = '';  // Clear the table body before inserting new records
+
+                    // Loop through the records and insert rows dynamically
+                    data.records.forEach(record => {
+                        let row = `
+                            <tr>
+                                <td>${record.duty_date}</td>
+                                <td>${record.shift_number}</td>
+                                <td>${record.shift_window}</td>
+                                <td>${record.check_in_time ? record.check_in_time : '未签到'}</td>
+                                <td>${record.check_out_time ? record.check_out_time : '未签退'}</td>
+                                <td>${record.assistant_name}</td>
+                                <td>${record.notes}</td>
+                                <td>${record.status}</td>
+                                <td>
+                                    <button class="btn btn-sm btn-warning" onclick="editDutyRecord(${record.id})">
+                                        <i class="bi bi-pencil"></i> 修改
+                                    </button>
+                                    <button class="btn btn-sm btn-danger" onclick="deleteDutyRecord(${record.id})">
+                                        <i class="bi bi-trash"></i> 删除
+                                    </button>
+                                </td>
+                            </tr>
+                        `;
+                        tableBody.insertAdjacentHTML('beforeend', row);
+                    });
+
+                    // 更新分页
+                    updatePagination(data.total_records, page);
+                });
+        }
+
+        // 更新分页
+        function updatePagination(totalRecords, currentPage) {
+            let pagination = document.getElementById('pagination');
+            pagination.innerHTML = '';  // Clear pagination before generating new buttons
+
+            const totalPages = Math.ceil(totalRecords / recordsPerPage);
+
+            // 上一页按钮
+            pagination.insertAdjacentHTML('beforeend', `
+                <li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+                    <a class="page-link" href="#" onclick="changePage(${currentPage - 1})">上一页</a>
+                </li>
+            `);
+
+            // 分页按钮
+            for (let i = 1; i <= totalPages; i++) {
+                pagination.insertAdjacentHTML('beforeend', `
+                    <li class="page-item ${currentPage === i ? 'active' : ''}">
+                        <a class="page-link" href="#" onclick="changePage(${i})">${i}</a>
+                    </li>
+                `);
+            }
+
+            // 下一页按钮
+            pagination.insertAdjacentHTML('beforeend', `
+                <li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+                    <a class="page-link" href="#" onclick="changePage(${currentPage + 1})">下一页</a>
+                </li>
+            `);
+        }
+
+        // 切换分页
+        function changePage(page) {
+            currentPage = page;
+            loadDutyRecords(currentPage);
+        }
+
+        // 导出值班记录为 Excel
+        function exportDutyRecords() {
+            window.location.href = '/hr/export_duty_records';
+        }
+
+        // 更新值班记录
+        function updateDutyRecords() {
+            window.location.href = '/hr/update_duty';
+        }
+
+   // 修改值班记录
+        function editDutyRecord(recordId) {
+            let newCheckInTime = prompt('请输入新的签到时间 (格式: YYYY-MM-DD HH:mm:ss，留空保持不变)');
+            let newCheckOutTime = prompt('请输入新的签退时间 (格式: YYYY-MM-DD HH:mm:ss，留空保持不变)');
+            let newStatus = prompt('请输入新的状态（留空保持不变）');
+            let newAssistantId = prompt('请输入新的助理ID（留空保持不变）');
+            let newAssistantName = prompt('请输入新的助理姓名（留空保持不变）');
+
+            // 构建请求体，只包含非空的字段
+            let requestBody = {};
+            if (newCheckInTime !== null && newCheckInTime.trim() !== '') {
+                requestBody.check_in_time = newCheckInTime.trim();
+            }
+            if (newCheckOutTime !== null && newCheckOutTime.trim() !== '') {
+                requestBody.check_out_time = newCheckOutTime.trim();
+            }
+            if (newStatus !== null && newStatus.trim() !== '') {
+                requestBody.status = newStatus.trim();
+            }
+            if (newAssistantId !== null && newAssistantId.trim() !== '') {
+                requestBody.assistant_id = newAssistantId.trim();
+            }
+            if (newAssistantName !== null && newAssistantName.trim() !== '') {
+                requestBody.assistant_name = newAssistantName.trim();
+            }
+
+            // 如果没有提供任何更新字段，直接返回
+            if (Object.keys(requestBody).length === 0) {
+                alert('没有提供任何更新字段');
+                return;
+            }
+
+            // 发送请求
+            fetch(/hr/edit_duty_record/${recordId}, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(requestBody)
+            }).then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('值班记录更新成功');
+                    loadDutyRecords(currentPage);
+                } else {
+                    alert('更新失败: ' + data.message);
+                }
+            });
+        }
+
+        // 删除值班记录
+        function deleteDutyRecord(recordId) {
+            if (confirm('确定要删除这条值班记录吗？')) {
+                fetch(/hr/delete_duty_record/${recordId}, {
+                    method: 'DELETE',
+                }).then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('值班记录删除成功');
+                        loadDutyRecords(currentPage);
+                    } else {
+                        alert('删除失败: ' + data.message);
+                    }
+                });
+            }
+        }
+
+        // 页面加载时调用
+        document.addEventListener('DOMContentLoaded', function() {
+            loadDutyRecords(currentPage);
+        });
+
+        // 搜索功能
+        function filterRecords() {
+            let input = document.getElementById('searchInput').value.toLowerCase();
+            let tableBody = document.getElementById('dutyRecordTableBody');
+            let rows = tableBody.getElementsByTagName('tr');
+
+            for (let i = 0; i < rows.length; i++) {
+                let cells = rows[i].getElementsByTagName('td');
+                let rowText = '';
+
+                for (let j = 0; j < cells.length; j++) {
+                    rowText += cells[j].textContent.toLowerCase();
+                }
+
+                rows[i].style.display = rowText.includes(input) ? '' : 'none';
+            }
+        }
+
+        // 加载更新的天数
+        function loadUpDay() {
+            fetch('/hr/get_available_up_days')
+                .then(response => response.json())
+                .then(data => {
+                    let select = document.getElementById('up_day');
+                    select.innerHTML = ''; // Clear previous options
+                    data.shifts.forEach(shift => {
+                        let option = document.createElement('option');
+                        option.value = shift.shift_day;
+                        option.textContent = shift.shift_day;
+                        select.appendChild(option);
+                    });
+                })
+                .catch(error => console.error('Error:', error));
+        }
+
+        // 提交表单
+        function submitForm() {
+            const UpDay = document.getElementById('up_day').value;
+            fetch('/hr/day_update', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ up_day: UpDay })
+            }).then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('操作成功');
+                    window.location.href = '/hr/duty_records';
+                } else {
+                    alert('错误：' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('提交时发生错误:', error);
+                alert('提交失败，请检查网络或服务器问题。');
+            });
+        }
+
+        // 加载更新的天数
+        document.addEventListener('DOMContentLoaded', loadUpDay);
+    </script>
+</body>
+</html>

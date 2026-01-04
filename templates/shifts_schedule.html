@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>班次表</title>
+    <style>
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        table, th, td {
+            border: 1px solid black;
+        }
+        th, td {
+            padding: 8px;
+            text-align: center;
+        }
+        th {
+            background-color: #f2f2f2;
+        }
+        .container {
+            margin-bottom: 20px;
+        }
+        .search-container {
+            margin-bottom: 10px;
+        }
+        #searchInput {
+            padding: 5px;
+            width: 300px;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+
+<h2>班次表</h2>
+
+<!-- 搜索栏 -->
+<div class="search-container">
+    <label for="searchInput">搜索班次（学号、姓名、节数）：</label>
+    <input type="text" id="searchInput" onkeyup="filterShifts()" placeholder="请输入搜索内容...">
+</div>
+
+<!-- 班次表 -->
+<div class="container">
+    <button onclick="addShift()">添加班次</button>
+    <table>
+        <thead>
+            <tr>
+                <th>星期几</th>
+                <th>班次节数</th>
+                <th>班次窗口</th>
+                <th>值班开始时间</th>
+                <th>值班结束时间</th>
+                <th>班次状态</th>
+                <th>值班人员学号</th>
+                <th>值班人员姓名</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody id="shiftTableBody">
+            <!-- 动态填充班次表 -->
+        </tbody>
+    </table>
+</div>
+
+<script>
+// 动态加载班次表
+function loadShiftTable() {
+    fetch('/hr/get_shifts')
+        .then(response => response.json())
+        .then(data => {
+            let tableBody = document.getElementById('shiftTableBody');
+            tableBody.innerHTML = '';
+            data.shifts.forEach(shift => {
+                let row = `<tr class="shift-row">
+                    <td>${getDayOfWeek(shift.shift_day)}</td>
+                    <td>${shift.shift_number}</td>
+                    <td>${shift.shift_window}</td>
+                    <td><input type="time" id="start_time_${shift.shift_id}" value="${shift.start_time ? shift.start_time : ''}"></td>
+                    <td><input type="time" id="end_time_${shift.shift_id}" value="${shift.end_time ? shift.end_time : ''}"></td>
+                    <td>${shift.shift_status}</td>
+                    <td>${shift.assistant_id ? shift.assistant_id : '空'}</td>
+                    <td>${shift.assistant_name}</td>
+                    <td>
+                        <button onclick="editShift(${shift.shift_id})">编辑班次</button>
+                        <button onclick="updateShiftTimes(${shift.shift_id})">保存时间</button>
+                        <button onclick="deleteShift(${shift.shift_id})">删除班次</button>
+                    </td>
+                </tr>`;
+                tableBody.insertAdjacentHTML('beforeend', row);
+            });
+        });
+}
+
+// 搜索功能
+function filterShifts() {
+    let input = document.getElementById('searchInput');
+    let filter = input.value.toLowerCase();
+    let rows = document.getElementsByClassName('shift-row');
+
+    for (let i = 0; i < rows.length; i++) {
+        let shiftId = rows[i].cells[6].innerText.toLowerCase();  // 值班人员学号
+        let shiftName = rows[i].cells[7].innerText.toLowerCase(); // 值班人员姓名
+        let shiftNumber = rows[i].cells[1].innerText.toLowerCase(); // 班次节数
+
+        // 根据学号、姓名或节数匹配搜索条件
+        if (shiftId.includes(filter) || shiftName.includes(filter) || shiftNumber.includes(filter)) {
+            rows[i].style.display = '';
+        } else {
+            rows[i].style.display = 'none';
+        }
+    }
+}
+
+// 获取星期几的名称
+function getDayOfWeek(day) {
+    const days = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+    return days[day];
+}
+
+// 添加班次
+function addShift() {
+    let shiftDay = prompt('请输入班次星期几 (1=星期一, 7=星期日)');
+    let shiftNumber = prompt('请输入班次节数');
+    let shiftWindow = prompt('请输入班次窗口');
+    let assistantId = prompt('请输入值班人员学号 (如果不指定值班人员，可以留空)');
+    fetch('/hr/add_shift', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            shift_day: shiftDay,
+            shift_number: shiftNumber,
+            shift_window: shiftWindow,
+            assistant_id: assistantId ? assistantId : null  // 如果留空，则设为 null
+        })
+    }).then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('班次添加成功');
+            loadShiftTable();
+        } else {
+            alert('班次添加失败: ' + data.message);
+        }
+    });
+}
+
+// 编辑班次
+function editShift(shiftId) {
+    let newShiftDay = prompt('请输入新的班次星期几 (1=星期一, 7=星期日)');
+    let newShiftNumber = prompt('请输入新的班次节数');
+    let newShiftWindow = prompt('请输入新的班次窗口');
+    let newAssistantId = prompt('请输入新的值班人员学号 (如果不修改值班人员，可以留空)');
+
+    fetch(`/hr/edit_shift/${shiftId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            shift_day: newShiftDay,
+            shift_number: newShiftNumber,
+            shift_window: newShiftWindow,
+            assistant_id: newAssistantId ? newAssistantId : null  // 如果留空，则设为 null
+        })
+    }).then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('班次更新成功');
+            loadShiftTable();
+        } else {
+            alert('班次更新失败: ' + data.message);
+        }
+    });
+}
+
+// 删除班次
+function deleteShift(shiftId) {
+    fetch(`/hr/delete_shift/${shiftId}`, {
+        method: 'DELETE'
+    }).then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('班次删除成功');
+            loadShiftTable();
+        } else {
+            alert('班次删除失败: ' + data.message);
+        }
+    });
+}
+
+// 更新班次的开始和结束时间
+function updateShiftTimes(shiftId) {
+    const startTime = document.getElementById(`start_time_${shiftId}`).value;
+    const endTime = document.getElementById(`end_time_${shiftId}`).value;
+
+    if (!startTime || !endTime) {
+        alert('请填写完整的开始时间和结束时间');
+        return;
+    }
+
+    fetch(`/hr/update_shift_times/${shiftId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            start_time: startTime,
+            end_time: endTime
+        })
+    }).then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('班次时间更新成功');
+            loadShiftTable(); // 重新加载表格以显示最新的时间
+        } else {
+            alert('更新失败: ' + data.message);
+        }
+    });
+}
+
+// 页面加载时调用
+document.addEventListener('DOMContentLoaded', function() {
+    loadShiftTable();
+});
+
+</script>
+
+</body>
+</html>
+

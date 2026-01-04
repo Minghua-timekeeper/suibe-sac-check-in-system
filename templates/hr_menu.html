@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>人事管理用户菜单</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f4;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        .container {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0px 0px 10px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+        h2 {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .menu-item {
+            margin: 15px 0;
+        }
+        .menu-item button {
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        .menu-item button:hover {
+            background-color: #0056b3;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>人事管理用户菜单</h2>
+
+    <div class="menu-item">
+        <button onclick="location.href='/hr/substitute_requests'">请假/代班申请审核</button>
+    </div>
+
+    <div class="menu-item">
+        <button onclick="location.href='/hr/shifts_schedule'">班次表安排</button>
+    </div>
+
+    <div class="menu-item">
+        <button onclick="location.href='/hr/duty_records'">查看值班记录表</button>
+    </div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f4;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        .container {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0px 0px 10px rgba(0, 0, 0, 0.1);
+        }
+        h2 {
+            text-align: center;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+        }
+        .form-group input {
+            width: 100%;
+            padding: 8px;
+            box-sizing: border-box;
+        }
+        .form-group button {
+            width: 100%;
+            padding: 10px;
+            background-color: #007bff;
+            border: none;
+            color: white;
+            cursor: pointer;
+        }
+        .form-group button:hover {
+            background-color: #0056b3;
+        }
+        .link {
+            margin-top: 10px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>登录</h2>
+    <form id="loginForm">
+        <div class="form-group">
+            <label for="student_id">学号</label>
+            <input type="text" id="student_id" name="student_id" required>
+        </div>
+        <div class="form-group">
+            <label for="password">密码</label>
+            <input type="password" id="password" name="password" required>
+        </div>
+        <div class="form-group">
+            <button type="submit">登录</button>
+        </div>
+    </form>
+    <div class="link">
+        <a href="/auth/register">没有账号？注册</a>  <!-- 跳转到注册页面的链接 -->
+    </div>
+</div>
+
+<script>
+document.getElementById('loginForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+
+    const studentId = document.getElementById('student_id').value;
+    const password = document.getElementById('password').value;
+
+    const response = await fetch('/auth/login', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            student_id: studentId,
+            password: password
+        }),
+    });
+
+    const result = await response.json();
+
+    if (result.success) {
+        if (result.role === 'assistant') {
+            alert(result.message +'登录成功，跳转到菜单页面...');
+            window.location.href = '/assistant/menu';  // 跳转到助理用户菜单页面
+        }
+        if (result.role === 'hr_manager') {
+            alert(result.message +'登录成功，跳转到菜单页面...');
+            window.location.href = '/hr/menu';  // 跳转到人事用户菜单页面
+        }
+        if (result.role === 'admin') {
+            alert(result.message +'登录成功，跳转到人员管理页面...');
+            window.location.href = '/admin/manage_users';  // 跳转到系统管理用户页面
+        }
+    } else {
+        alert('登录失败: ' + result.message);
+    }
+});
+</script>
+
+</body>
+</html>

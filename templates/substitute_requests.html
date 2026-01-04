@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>请假代班审批</title>
+    <style>
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        table, th, td {
+            border: 1px solid black;
+        }
+        th, td {
+            padding: 8px;
+            text-align: center;
+        }
+        th {
+            background-color: #f2f2f2;
+        }
+    </style>
+</head>
+<body>
+
+<h2>代班申请表</h2>
+<!-- 搜索框 -->
+<input type="text" id="searchInput" placeholder="搜索请假申请人、代班..." onkeyup="filterRecords()">
+
+<!-- 代班申请表 -->
+<div class="container">
+    <table>
+        <thead>
+            <tr>
+                <th>请假申请人</th>
+                <th>代班申请人</th>
+                <th>班次时间</th>
+                <th>班次节数</th>
+                <th>请假申请时间</th>
+                <th>请假理由</th>
+                <th>状态</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody id="substituteRequestTableBody">
+            <!-- 动态填充代班申请表 -->
+        </tbody>
+    </table>
+</div>
+
+<script>
+// 动态加载代班申请表
+function loadSubstituteRequests() {
+    fetch('/hr/get_substitute_requests')
+        .then(response => response.json())
+        .then(data => {
+            let tableBody = document.getElementById('substituteRequestTableBody');
+            tableBody.innerHTML = '';
+            data.requests.forEach(request => {
+                let row = `<tr>
+                    <td>${request.leave_requester_name}</td>
+                    <td>${request.substitute_requester_name ? request.substitute_requester_name : '无'}</td>
+                    <td>${request.shift_day}</td>
+                    <td>${request.shift_number}</td>
+                    <td>${request.request_time}</td>
+                    <td>${request.reason}</td>
+                    <td>${request.status}</td>
+                    <td>
+                        ${request.status === '请假待通过' ?
+                        `<button onclick="approveLeave(${request.id})">请假通过</button>
+                         <button onclick="rejectLeave(${request.id})">请假拒绝</button>` : ''}
+                        ${request.status === '代班待通过' ?
+                        `<button onclick="approveSubstitute(${request.id})">代班通过</button>
+                         <button onclick="rejectSubstitute(${request.id})">代班拒绝</button>` : ''}
+                        <button onclick="deleteRequest(${request.id})">删除</button>
+                    </td>
+                </tr>`;
+                tableBody.insertAdjacentHTML('beforeend', row);
+            });
+        });
+}
+
+// 过滤记录
+function filterRecords() {
+    const searchInput = document.getElementById('searchInput').value.toLowerCase();
+    const tableBody = document.getElementById('substituteRequestTableBody');
+    const rows = tableBody.getElementsByTagName('tr');
+
+    for (let i = 0; i < rows.length; i++) {
+        const cells = rows[i].getElementsByTagName('td');
+        const leaveRequester = cells[0].textContent.toLowerCase();
+        const substituteRequester = cells[1].textContent.toLowerCase();
+
+        if (leaveRequester.includes(searchInput) || substituteRequester.includes(searchInput)) {
+            rows[i].style.display = ''; // 显示匹配的行
+        } else {
+            rows[i].style.display = 'none'; // 隐藏不匹配的行
+        }
+    }
+}
+
+// 批准请假
+function approveLeave(requestId) {
+    fetch(`/hr/approve_leave/${requestId}`, {
+        method: 'POST'
+    }).then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('请假已通过');
+            loadSubstituteRequests(); // 重新加载表格
+        } else {
+            alert('操作失败: ' + data.message);
+        }
+    });
+}
+
+// 拒绝请假
+function rejectLeave(requestId) {
+    fetch(`/hr/reject_leave/${requestId}`, {
+        method: 'POST'
+    }).then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('请假已拒绝');
+            loadSubstituteRequests(); // 重新加载表格
+        } else {
+            alert('操作失败: ' + data.message);
+        }
+    });
+}
+
+// 批准代班
+function approveSubstitute(requestId) {
+    fetch(`/hr/approve_substitute/${requestId}`, {
+        method: 'POST'
+    }).then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('代班已通过');
+            loadSubstituteRequests(); // 重新加载表格
+        } else {
+            alert('操作失败: ' + data.message);
+        }
+    });
+}
+
+// 拒绝代班
+function rejectSubstitute(requestId) {
+    fetch(`/hr/reject_substitute/${requestId}`, {
+        method: 'POST'
+    }).then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('代班已拒绝');
+            loadSubstituteRequests(); // 重新加载表格
+        } else {
+            alert('操作失败: ' + data.message);
+        }
+    });
+}
+
+// 删除申请
+function deleteRequest(requestId) {
+    fetch(`/hr/delete_request/${requestId}`, {
+        method: 'DELETE'
+    }).then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('申请已删除');
+            loadSubstituteRequests(); // 重新加载表格
+        } else {
+            alert('删除失败: ' + data.message);
+        }
+    });
+}
+
+// 页面加载时调用
+document.addEventListener('DOMContentLoaded', function() {
+    loadSubstituteRequests();
+});
+</script>
+
+</body>
+</html>

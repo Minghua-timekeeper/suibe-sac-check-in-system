@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>签到表单</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #f8f9fa;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h2 {
+            text-align: center;
+            color: #333;
+        }
+
+        form {
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 20px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #555;
+        }
+
+        input, select, button {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 16px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+            font-size: 16px;
+        }
+
+        select {
+            cursor: pointer;
+            background-color: #fff;
+        }
+
+        input[readonly] {
+            background-color: #f2f2f2;
+            cursor: not-allowed;
+        }
+
+        button {
+            background-color: #4CAF50;
+            color: white;
+            font-weight: 500;
+            border: none;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        button:hover {
+            background-color: #45a049;
+        }
+
+        input[type="radio"] {
+            width: auto;
+            margin-right: 5px;
+        }
+
+        label[for="check_in"], label[for="check_out"] {
+            display: inline-block;
+            margin-right: 10px;
+            font-weight: normal;
+            color: #666;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            form {
+                padding: 15px;
+            }
+
+            input, select, button {
+                font-size: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<h2>签到表单</h2>
+
+<form id="checkInForm">
+
+    <!-- 班次选择 -->
+    <label for="duty_shift">值班班次：</label>
+    <select id="duty_shift" name="duty_shift" required>
+        <option value="" disabled selected>请选择值班班次</option>
+    </select>
+
+    <!-- 备注 -->
+    <label for="notes">备注：</label>
+    <input type="text" id="notes" name="notes" placeholder="可选项">
+
+    <!-- 签到类型 -->
+    <label>签到类型：</label>
+    <input type="radio" id="check_in" name="check_type" value="check_in" checked>
+    <label for="check_in">签到</label>
+    <input type="radio" id="check_out" name="check_type" value="check_out">
+    <label for="check_out">签退</label>
+
+
+
+    <!-- 提交按钮 -->
+    <button type="button" onclick="submitForm()">提交</button>
+</form>
+
+<script>
+function loadDutyShifts() {
+    fetch('/assistant/get_available_shifts')  // 确保路径正确
+        .then(response => response.json())
+        .then(data => {
+            let select = document.getElementById('duty_shift');
+            select.innerHTML = ''; // 清空旧选项
+            let defaultOption = document.createElement('option');
+            defaultOption.value = "";
+            defaultOption.disabled = true;
+            defaultOption.selected = true;
+            defaultOption.textContent = "请选择值班班次";
+            select.appendChild(defaultOption);
+
+            data.shifts.forEach(shift => {
+                let option = document.createElement('option');
+                option.value = shift.id;
+                option.textContent = `值班时间: ${shift.duty_date} - 班次: ${shift.shift_number} - 窗口: ${shift.shift_window}`;
+                select.appendChild(option);
+            });
+        })
+        .catch(error => console.error('Error:', error));  // 捕获并记录错误
+}
+
+function submitForm() {
+
+
+    // 获取用户选择和输入的内容
+    const dutyRecordId = document.getElementById('duty_shift').value;
+    const selectedOption = document.querySelector(`#duty_shift option[value="${dutyRecordId}"]`);
+    const dutyTime = selectedOption ? selectedOption.textContent.split(' ')[1] : '';  // 从班次选项中提取值班日期
+    const checkType = document.querySelector('input[name="check_type"]:checked').value;
+    const notes = document.getElementById('notes').value;
+
+    // 提交数据到后端
+    fetch('/assistant/submit_check_in', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            duty_date: dutyTime,
+            duty_record_id: dutyRecordId,
+            check_type: checkType,
+            notes: notes,
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message);
+        } else {
+            alert('错误：' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('提交时发生错误:', error);
+        alert('提交失败，请检查网络或服务器问题。');
+    });
+}
+
+// 加载可值班的班次
+document.addEventListener('DOMContentLoaded', loadDutyShifts);
+</script>
+
+</body>
+</html>

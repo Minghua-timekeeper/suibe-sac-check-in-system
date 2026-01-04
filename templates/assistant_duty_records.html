@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>值班记录表</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #f9f9f9;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h2 {
+            text-align: center;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 20px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            padding: 12px 15px;
+            text-align: center;
+            border: 1px solid #ddd;
+        }
+
+        th {
+            background-color: #4CAF50;
+            color: white;
+            font-weight: bold;
+        }
+
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+
+        tr:hover {
+            background-color: #e9e9e9;
+        }
+
+        td {
+            color: #555;
+        }
+
+        .search-container {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .search-container input {
+            width: 300px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+            outline: none;
+        }
+
+        .search-container input:focus {
+            border-color: #4CAF50;
+        }
+    </style>
+</head>
+<body>
+
+<h2>值班记录表</h2>
+
+<div class="container">
+
+    <!-- 搜索框 -->
+    <div class="search-container">
+        <input type="text" id="searchInput" onkeyup="filterRecords()" placeholder="搜索值班记录...">
+    </div>
+
+    <!-- 值班记录表 -->
+    <table>
+        <thead>
+            <tr>
+                <th>班次时间</th>
+                <th>班次节数</th>
+                <th>班次窗口</th>
+                <th>签到时间</th>
+                <th>签退时间</th>
+                <th>值班人员</th>
+                <th>备注</th>
+                <th>状态</th>
+            </tr>
+        </thead>
+        <tbody id="dutyRecordTableBody">
+            <!-- 动态填充值班记录表 -->
+        </tbody>
+    </table>
+</div>
+
+<script>
+// 动态加载值班记录表
+function loadDutyRecords() {
+    fetch('/assistant/get_duty_records')
+        .then(response => response.json())
+        .then(data => {
+            let tableBody = document.getElementById('dutyRecordTableBody');
+            tableBody.innerHTML = '';
+            data.records.forEach(record => {
+                let row = `<tr>
+                    <td>${record.duty_date}</td>
+                    <td>${record.shift_number}</td>
+                    <td>${record.shift_window}</td>
+                    <td>${record.check_in_time ? record.check_in_time : '未签到'}</td>
+                    <td>${record.check_out_time ? record.check_out_time : '未签退'}</td>
+                    <td>${record.assistant_name}</td>
+                    <td>${record.notes}</td>
+                    <td>${record.status}</td>
+                </tr>`;
+                tableBody.insertAdjacentHTML('beforeend', row);
+            });
+        });
+}
+
+// 搜索功能
+function filterRecords() {
+    let input = document.getElementById('searchInput').value.toLowerCase();
+    let tableBody = document.getElementById('dutyRecordTableBody');
+    let rows = tableBody.getElementsByTagName('tr');
+
+    for (let i = 0; i < rows.length; i++) {
+        let cells = rows[i].getElementsByTagName('td');
+        let rowText = '';
+
+        for (let j = 0; j < cells.length; j++) {
+            rowText += cells[j].textContent.toLowerCase(); // 拼接当前行的所有单元格文本
+        }
+
+        if (rowText.includes(input)) {
+            rows[i].style.display = ''; // 显示匹配的行
+        } else {
+            rows[i].style.display = 'none'; // 隐藏不匹配的行
+        }
+    }
+}
+
+// 页面加载时调用
+document.addEventListener('DOMContentLoaded', function() {
+    loadDutyRecords();
+});
+</script>
+
+</body>
+</html>
